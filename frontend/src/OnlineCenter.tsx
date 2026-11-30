@@ -1,9 +1,10 @@
 import {memo,useCallback,useEffect,useRef,useState} from 'react'
+import type {MouseEvent} from 'react'
 import {createPortal} from 'react-dom'
 import ReactMarkdown,{type Components} from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {Bell,Check,Download,ExternalLink,Megaphone,RefreshCw,X} from 'lucide-react'
-import {Dialog,DialogContent,DialogTitle} from '@/components/ui/dialog'
+import {Dialog,DialogContent,DialogTitle,useDialogTriggerShape} from '@/components/ui/dialog'
 import {Button} from '@/components/ui/button'
 import {Progress} from '@/components/ui/progress'
 import {toast} from '@/components/ui/toast'
@@ -29,6 +30,7 @@ const OnlineMarkdown=memo(function OnlineMarkdown({body}:{body:string}){
 
 export function OnlineCenter({summary,blocked,sidebar}:{summary:any;blocked:boolean;sidebar:boolean}){
   const [data,setData]=useState<any>(null),[mode,setMode]=useState<'notices'|'update'|null>(null),[panel,setPanel]=useState<'notices'|'update'>('notices'),[selected,setSelected]=useState(''),[remaining,setRemaining]=useState(2),[saving,setSaving]=useState(false),[host,setHost]=useState<HTMLElement|null>(null)
+  const [triggerShape,recordTriggerShape]=useDialogTriggerShape()
   const shown=useRef(new Set<string>()),focusQueue=useRef<Promise<any>>(Promise.resolve()),openRef=useRef(mode),blockedRef=useRef(blocked),dataRef=useRef<any>(null)
   openRef.current=mode;blockedRef.current=blocked;dataRef.current=data
   const load=useCallback(async()=>{const next=await call('online_status');setData(next);return next},[])
@@ -40,11 +42,11 @@ export function OnlineCenter({summary,blocked,sidebar}:{summary:any;blocked:bool
       if(openRef.current||blockedRef.current||document.querySelector('[role="dialog"][data-state="open"],dialog[open]'))return
       if(!dataRef.current?.initial_check_done||dataRef.current?.checking||dataRef.current?.error)return
       const unread=dataRef.current?.announcements?.find((n:any)=>!n.read&&!shown.current.has(n.id))
-      if(unread){shown.current.add(unread.id);openRef.current='notices';setSelected(unread.id);setPanel('notices');setMode('notices')}
+      if(unread){shown.current.add(unread.id);openRef.current='notices';recordTriggerShape();setSelected(unread.id);setPanel('notices');setMode('notices')}
     }
     const observer=new MutationObserver(check);observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-state','open']});check()
     return()=>observer.disconnect()
-  },[blocked,data,sidebar])
+  },[blocked,data,sidebar,recordTriggerShape])
   const notices=data?.announcements||[],notice=notices.find((n:any)=>n.id===selected),release=data?.release,download=data?.download||summary?.download||{},unread=data?.unread_count??summary?.unread_count??0
   const dismiss=()=>{if(mode==='notices')notices.forEach((n:any)=>shown.current.add(n.id));setMode(null)}
   useEffect(()=>{if(mode==='notices'&&selected&&data?.initial_check_done&&!data?.checking&&!data?.error&&!notices.some((n:any)=>n.id===selected)){setMode(null);setSelected('')}},[mode,selected,data])
@@ -59,7 +61,7 @@ export function OnlineCenter({summary,blocked,sidebar}:{summary:any;blocked:bool
     const timer=setInterval(()=>{if(!stopped&&isActive)setRemaining(Math.max(0,available-(performance.now()-started)/1000))},100)
     return()=>{stopped=true;clearInterval(timer);window.removeEventListener('focus',sync);window.removeEventListener('blur',sync);document.removeEventListener('visibilitychange',sync);focusQueue.current=focusQueue.current.catch(()=>{}).then(()=>call('notice_focus',{id:notice.id,active:false})).catch(()=>{})}
   },[mode,notice?.id,notice?.read])
-  const show=(next:'notices'|'update')=>{setPanel(next);setMode(next);if(next==='notices'){const first=notices.find((n:any)=>!n.read)||notices[0];setSelected(first?.id||'');if(first)shown.current.add(first.id)}void call('online_check').catch(()=>{})}
+  const show=(next:'notices'|'update',event:MouseEvent<HTMLButtonElement>)=>{recordTriggerShape(event);setPanel(next);setMode(next);if(next==='notices'){const first=notices.find((n:any)=>!n.read)||notices[0];setSelected(first?.id||'');if(first)shown.current.add(first.id)}void call('online_check').catch(()=>{})}
   const read=async()=>{
     if(!notice)return
     if(notice.read){dismiss();return}
@@ -70,10 +72,10 @@ export function OnlineCenter({summary,blocked,sidebar}:{summary:any;blocked:bool
   const downloadUpdate=async()=>{try{await call('update_download');await load()}catch(error){toast.error('暂时无法更新',{description:(error as Error).message})}}
   const apply=async()=>{setSaving(true);try{await call('update_apply')}catch(error){toast.error('暂时无法安装更新',{description:(error as Error).message});setSaving(false)}}
   const hasUpdate=data?.has_update??summary?.has_update
-  const controls=<div className="online-shortcuts"><button type="button" className={'online-update-shortcut '+(hasUpdate?'available':'')} title={hasUpdate?'发现新版本，点击更新':'检查更新'} aria-label={hasUpdate?'发现新版本，点击更新':'检查更新'} onClick={()=>show('update')}><Download size={16}/>{hasUpdate&&<i className="online-update-dot" aria-hidden="true"/>}</button><button type="button" className="online-notice-shortcut" title={unread?`${unread} 条未读公告`:'公告'} aria-label="公告" onClick={()=>show('notices')}><Megaphone size={16}/>{unread>0&&<i/>}</button></div>
+  const controls=<div className="online-shortcuts"><button type="button" className={'online-update-shortcut '+(hasUpdate?'available':'')} title={hasUpdate?'发现新版本，点击更新':'检查更新'} aria-label={hasUpdate?'发现新版本，点击更新':'检查更新'} onClick={event=>show('update',event)}><Download size={16}/>{hasUpdate&&<i className="online-update-dot" aria-hidden="true"/>}</button><button type="button" className="online-notice-shortcut" title={unread?`${unread} 条未读公告`:'公告'} aria-label="公告" onClick={event=>show('notices',event)}><Megaphone size={16}/>{unread>0&&<i/>}</button></div>
   // Keep the chosen content during Radix's closing animation. A closed notice
   // must not turn into update details just because mode has become null.
-  return <>{host&&createPortal(controls,host)}<Dialog open={mode!==null} onOpenChange={open=>{if(!open)dismiss()}}><DialogContent frosted className={panel==='notices'?'online-dialog notice-dialog':'online-dialog update-dialog'} aria-describedby="online-description">
+  return <>{host&&createPortal(controls,host)}<Dialog open={mode!==null} onOpenChange={open=>{if(!open)dismiss()}}><DialogContent frosted triggerShape={triggerShape} className={panel==='notices'?'online-dialog notice-dialog':'online-dialog update-dialog'} aria-describedby="online-description">
     <header className="online-dialog-header"><span className="online-header-icon">{panel==='notices'?<Megaphone size={20}/>:<Download size={20}/>}</span><div><DialogTitle className="text-base font-semibold">{panel==='notices'?'Moect 公告':'软件更新'}</DialogTitle><p id="online-description">{panel==='notices'?'来自 Moect 的消息与使用提醒':'获取新功能和修复，保留你的本地归档'}</p></div><button type="button" aria-label="关闭" onClick={dismiss}><X size={17}/></button></header>
     {panel==='notices'?<>
       <div className={'online-notices '+(notices.length>1?'multiple':'')}>{notices.length>1&&<nav aria-label="公告列表">{notices.map((n:any)=><button type="button" key={n.id} className={n.id===selected?'selected':''} onClick={()=>{setSelected(n.id);shown.current.add(n.id)}}><span>{!n.read&&<i/>}{n.title}</span><small>{new Date(n.published_at).toLocaleDateString('zh-CN')}</small></button>)}</nav>}<article>{notice?<><div className="online-notice-meta"><span>{notice.read?'已阅读':'未读公告'}</span><time>{new Date(notice.published_at).toLocaleString('zh-CN')}</time></div><h2>{notice.title}</h2><OnlineMarkdown body={notice.body}/></>:<div className="online-empty"><Bell size={34}/><strong>{data?.configured?(data?.error?'暂时无法获取公告':'暂无公告'):'公告服务正在准备中'}</strong><p>{data?.error||'有新的消息时，会在这里通知你。'}</p></div>}</article></div>

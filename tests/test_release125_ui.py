@@ -978,6 +978,40 @@ class Release125UiTests(unittest.TestCase):
         self.assertAlmostEqual(hint_box['y']+hint_box['height']/2, button_box['y']+button_box['height']/2, delta=1)
         self.assertEqual(errors, [])
 
+    def test_connection_dialog_scrolls_accounts_and_keeps_actions_visible(self):
+        page, errors = self.app(viewport={'width':1062,'height':680})
+        page.evaluate('''() => {
+          const invoke=window.pywebview.api.invoke;
+          window.pywebview.api.invoke=async (action,payload)=>{
+            if(action==='detect')return {result:{running:true,accounts:Array.from({length:32},(_,i)=>({
+              id:'account-'+i,name:'Account '+i,wxid:'synthetic-'+i,
+            }))}};
+            if(action==='connect'){window.__connectedAccount=payload.accountId;return {result:{job:'synthetic-connect'}};}
+            return invoke(action,payload);
+          };
+        }''')
+        page.get_by_role('button',name='连接微信',exact=True).click()
+        dialog=page.get_by_role('dialog',name='连接微信',exact=True)
+        expect(dialog.get_by_role('radio')).to_have_count(32)
+        expect(dialog.get_by_role('heading',name='连接微信',exact=True)).to_be_in_viewport(ratio=1)
+        connect=dialog.get_by_role('button',name='连接并整理',exact=True)
+        for button in ('手动选择数据目录','重新检测','连接并整理'):
+            expect(dialog.get_by_role('button',name=button,exact=True)).to_be_in_viewport(ratio=1)
+        accounts=dialog.get_by_role('group',name='微信账号')
+        self.assertTrue(accounts.evaluate('el => el.scrollHeight > el.clientHeight'))
+        before=connect.bounding_box()
+        accounts.hover()
+        page.mouse.wheel(0,3000)
+        last=accounts.get_by_role('radio',name=re.compile(r'微信 synthetic-31$'))
+        expect(last).to_be_in_viewport(ratio=1)
+        last.click()
+        last.press('ArrowUp')
+        expect(accounts.get_by_role('radio',name=re.compile(r'微信 synthetic-30$'))).to_be_checked()
+        self.assertAlmostEqual(connect.bounding_box()['y'],before['y'],delta=1)
+        connect.click()
+        self.assertEqual(page.evaluate('window.__connectedAccount'),'account-30')
+        self.assertEqual(errors,[])
+
     def test_local_media_preview_and_storage_and_diagnostic_entries_are_operable(self):
         page, errors = self.app()
         page.evaluate("window.__wce.showPreview('friend')")

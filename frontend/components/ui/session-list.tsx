@@ -303,7 +303,7 @@ function SessionListComponent({
       <div
         key={`${item.type}_${item.id}`}
         className={[
-          "group flex items-center gap-3 px-3 py-3 transition-colors text-sm",
+          "group flex items-center px-3 py-3 transition-colors text-sm",
           batchMode
             ? isSelected
               ? "bg-black/[0.045] dark:bg-white/[0.075] cursor-pointer"
@@ -329,12 +329,13 @@ function SessionListComponent({
       >
         <BatchSelectionCheckbox
           visible={batchMode}
+          className="[--batch-selection-gap:0.75rem]"
           checked={isSelected}
           label={`选择会话 ${item.name}`}
           onCheckedChange={() => onToggleItem?.(item.type, item.id)}
         />
 
-        <Avatar className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0">
+        <Avatar className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 mr-3">
           <AvatarImage src={item.avatarUrl} alt={item.name} />
           <AvatarFallback className="rounded-full text-xs">
             {item.name.charAt(0).toUpperCase()}
@@ -351,7 +352,7 @@ function SessionListComponent({
         </div>
 
         {!batchMode && (
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="ml-3 flex items-center gap-1.5 flex-shrink-0">
             <button
               className="inline-flex items-center justify-center h-7 px-3 text-[12px] font-medium text-muted-foreground bg-transparent hover:text-foreground rounded-full transition-colors opacity-0 group-hover:opacity-100"
               onClick={(e: React.MouseEvent) => {

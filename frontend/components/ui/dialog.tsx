@@ -10,6 +10,35 @@ export const DialogClose = DialogPrimitive.Close
 
 const DialogPortal = DialogPrimitive.Portal
 
+export type DialogTriggerShape = {
+  width: number
+  height: number
+  radius: number
+}
+
+export function useDialogTriggerShape() {
+  const [triggerShape, setTriggerShape] = React.useState<DialogTriggerShape>()
+  const recordTriggerShape = React.useCallback((event?: React.MouseEvent<HTMLElement>) => {
+    if (!event) {
+      setTriggerShape(undefined)
+      return
+    }
+    const trigger = event.currentTarget
+    const { width, height } = trigger.getBoundingClientRect()
+    const shortSide = Math.min(width, height)
+    const cssRadius = getComputedStyle(trigger).borderTopLeftRadius
+    const radius = cssRadius.includes("infinity")
+      ? shortSide / 2
+      : Math.min(shortSide / 2, (Number.parseFloat(cssRadius) || 0) * (cssRadius.endsWith("%") ? shortSide / 100 : 1))
+    setTriggerShape({
+      width: Math.max(1, width),
+      height: Math.max(1, height),
+      radius,
+    })
+  }, [])
+  return [triggerShape, recordTriggerShape] as const
+}
+
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay> & { frosted?: boolean }
@@ -20,8 +49,6 @@ const DialogOverlay = React.forwardRef<
     className={cn(
       "fixed inset-0 z-[100]",
       frosted ? "frosted-dialog-overlay" : "bg-black/25 dark:bg-black/50",
-      "data-[state=open]:animate-in data-[state=closed]:animate-out",
-      "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props}
@@ -30,7 +57,9 @@ const DialogOverlay = React.forwardRef<
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+  triggerShape?: DialogTriggerShape
   overlayClassName?: string
+  scrollAreaClassName?: string
   fullScreen?: boolean
   frosted?: boolean
 }
@@ -48,7 +77,10 @@ export const DialogContent = React.forwardRef<
     {
       className,
       children,
+      triggerShape,
+      style,
       overlayClassName,
+      scrollAreaClassName,
       fullScreen = false,
       frosted = false,
       onInteractOutside,
@@ -58,25 +90,30 @@ export const DialogContent = React.forwardRef<
     ref
   ) => (
     <DialogPortal>
-      <DialogOverlay frosted={frosted && !fullScreen} className={overlayClassName} />
+      <DialogOverlay frosted={frosted && !fullScreen} data-dialog-trigger-shape={!fullScreen && triggerShape ? "" : undefined} className={cn(
+        fullScreen
+          ? "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+          : "moect-centered-overlay",
+        overlayClassName,
+      )} />
       <DialogPrimitive.Content
         ref={ref}
+        data-dialog-trigger-shape={!fullScreen && triggerShape ? "" : undefined}
+        style={!fullScreen && triggerShape ? {
+          ...style,
+          "--dialog-trigger-width": `${triggerShape.width}px`,
+          "--dialog-trigger-height": `${triggerShape.height}px`,
+          "--dialog-trigger-radius": `${triggerShape.radius}px`,
+        } as React.CSSProperties : style}
         className={cn(
           fullScreen
             ? [
-                "fixed inset-0 z-[101]",
+                "moect-fullscreen-dialog fixed inset-0 z-[101]",
                 "w-full h-full bg-card dark:bg-card",
               ]
             : [
-                "fixed left-1/2 top-1/2 z-[101]",
-                "-translate-x-1/2 -translate-y-1/2",
-                "w-full max-w-lg rounded-xl",
-                frosted ? "frosted-surface frosted-dialog" : "bg-card dark:bg-card shadow-[0_8px_30px_rgba(0,0,0,0.08)]",
+                "moect-centered-dialog fixed inset-0 z-[101] m-auto h-fit w-full max-w-lg rounded-xl",
               ],
-          "data-[state=open]:animate-in data-[state=closed]:animate-out",
-          "data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0",
-          "data-[state=open]:zoom-in-[0.97] data-[state=closed]:zoom-out-[0.97]",
-          "data-[state=open]:duration-300 data-[state=closed]:duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]",
           "outline-none",
           className
         )}
@@ -94,7 +131,15 @@ export const DialogContent = React.forwardRef<
         }}
         {...props}
       >
-        {children}
+        {!fullScreen && <span aria-hidden="true" className="moect-dialog-surface-frame">
+          <span className={cn(
+            "moect-dialog-surface",
+            frosted ? "frosted-surface frosted-dialog" : "bg-card shadow-[0_8px_30px_rgba(0,0,0,0.08)]",
+          )} />
+        </span>}
+        {scrollAreaClassName ? (
+          <div className={cn("relative max-h-[inherit] overflow-y-auto rounded-[inherit]", scrollAreaClassName)}>{children}</div>
+        ) : children}
       </DialogPrimitive.Content>
     </DialogPortal>
   )

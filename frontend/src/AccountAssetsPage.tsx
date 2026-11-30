@@ -3,7 +3,7 @@ import {useEffect,useMemo,useState} from 'react'
 import {Download,RefreshCw,Sticker,Images,Check,BookOpen,KeyRound} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {SelectionCheckbox} from '@/components/ui/batch-selection-checkbox'
-import {Dialog,DialogContent,DialogTitle} from '@/components/ui/dialog'
+import {Dialog,DialogContent,DialogTitle,useDialogTriggerShape} from '@/components/ui/dialog'
 import {DateRangePicker} from '@/components/ui/date-range-picker'
 import {Loader} from '@/components/ui/loader'
 import {toast} from '@/components/ui/toast'
@@ -21,6 +21,7 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
   useEffect(()=>{onTutorialChange?.(tutorial.open);return()=>onTutorialChange?.(false)},[tutorial.open,onTutorialChange])
   const packaging=useArchivePreferences(true)
   const [moreSettings,setMoreSettings]=useState(false)
+  const [settingsTriggerShape,recordSettingsTriggerShape]=useDialogTriggerShape()
   const [settingsSaving,setSettingsSaving]=useState(false)
   const [data,setData]=useState<any>(null),[loading,setLoading]=useState(false),[submitting,setSubmitting]=useState(false),[error,setError]=useState('')
   const [selected,setSelected]=useState<Set<string>>(new Set()),[download,setDownload]=useState(true)
@@ -66,7 +67,10 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
     </div>
     {!library||library.demo?<div className="rounded-xl bg-primary/5 p-5 space-y-3"><p className="text-sm">请先连接真实微信账号。</p><Button className="rounded-full" onClick={onConnect}>连接微信</Button></div>:<>
       {!sticker&&<div className="rounded-xl border border-border/70 p-5 space-y-4">
-        <div className="flex flex-wrap items-center gap-2" aria-label="朋友圈导出范围">{([['self','我的朋友圈'],['timeline','公共朋友圈'],['account','指定账号']] as const).map(([id,label])=><Button key={id} size="sm" className="rounded-full" variant={momentScope===id?'default':'outline'} aria-pressed={momentScope===id} onClick={()=>setMomentScope(id)}>{label}</Button>)}</div>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="朋友圈筛选">
+          <DateRangePicker className="min-w-0 max-w-full" startTime={start} endTime={end} onChange={(s,e)=>{setStart(s);setEnd(e)}} emptyLabel="选择时间范围"/>
+          {([['self','我的朋友圈'],['timeline','公共朋友圈'],['account','指定账号']] as const).map(([id,label])=><Button key={id} size="sm" className="rounded-full" variant={momentScope===id?'default':'outline'} aria-pressed={momentScope===id} onClick={()=>setMomentScope(id)}>{label}</Button>)}
+        </div>
         {momentScope==='account'&&<div className="space-y-2">
           <label className="block text-[13px] text-muted-foreground" htmlFor="moment-author">选择或填写微信账号</label>
           <input id="moment-author" list="moment-author-options" className={field+' w-full'}
@@ -79,7 +83,6 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
           <DismissibleHelp dismissLabel="不再显示公共朋友圈说明" onDismiss={onHideTimelineHelp}>
             导出当前账号平时可读取、已缓存在本机的朋友圈动态；包含浏览账号主页时产生的缓存，不等于云端全部历史。
           </DismissibleHelp>}
-        <DateRangePicker className="max-w-xl" startTime={start} endTime={end} onChange={(s,e)=>{setStart(s);setEnd(e)}} emptyLabel="选择时间范围"/>
       </div>}
       {loading?<div className="flex items-center gap-3 py-12 text-sm text-muted-foreground"><Loader size={18}/>正在读取本机资源列表…</div>:error?<div className="rounded-xl border border-destructive/20 p-5 text-sm text-muted-foreground">{error}</div>:<>
         {!data?.available?<div className="rounded-xl border border-border/70 p-5 space-y-2"><p className="text-sm font-medium">尚无可读取的{sticker?'表情包':'朋友圈'}缓存</p><p className="text-[13px] text-muted-foreground">{sticker?'请在微信打开表情面板及相应专辑，然后刷新资源快照。':'请在微信浏览相应的朋友圈时间线或账号主页，再刷新资源快照。'}</p></div>:sticker?<>
@@ -90,13 +93,13 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
           <div className="text-[13px] text-muted-foreground">
             <SelectionCheckbox label="尝试下载本机尚未缓存的表情资源" showLabel checked={download} onCheckedChange={setDownload}/>
           </div>
-          <div className="flex flex-wrap gap-2"><Button variant="outline" className="rounded-full" disabled={!library?.live||!count||busy||submitting} onClick={cacheStickers}><RefreshCw className="w-4 h-4 mr-2"/>缓存所选表情资源</Button><Button className="rounded-full" disabled={!count||submitting||busy} onClick={exportAll}><Download className="w-4 h-4 mr-2"/>导出所选分类</Button><Button variant="outline" className="rounded-full" disabled={!packaging.loaded||submitting||busy} onClick={()=>setMoreSettings(true)}>更多设置</Button></div>
+          <div className="flex flex-wrap gap-2"><Button variant="outline" className="rounded-full" disabled={!library?.live||!count||busy||submitting} onClick={cacheStickers}><RefreshCw className="w-4 h-4 mr-2"/>缓存所选表情资源</Button><Button className="rounded-full" disabled={!count||submitting||busy} onClick={exportAll}><Download className="w-4 h-4 mr-2"/>导出所选分类</Button><Button variant="outline" className="rounded-full" disabled={!packaging.loaded||submitting||busy} onClick={event=>{recordSettingsTriggerShape(event);setMoreSettings(true)}}>更多设置</Button></div>
         </>:<>
           <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-medium">{data.selection?.label||'朋友圈'} · {start||end?'所选时间内':'本地已缓存'} {data.count} 条记录</p>{data.unparsed>0&&<span className="text-xs text-muted-foreground">其中 {data.unparsed} 条结构暂未解析</span>}</div>
           <div className="rounded-xl border border-border/70 p-5">
             <div className="flex flex-wrap items-center gap-2">
               <Button className="rounded-full" disabled={busy||!data.count||submitting||loading||momentScope==='account'&&!authorInput.trim()} onClick={exportAll}><Download className="w-4 h-4 mr-2"/>导出所选朋友圈</Button>
-              <Button variant="outline" className="rounded-full shrink-0" disabled={!packaging.loaded||submitting||busy} onClick={()=>setMoreSettings(true)}>更多设置</Button>
+              <Button variant="outline" className="rounded-full shrink-0" disabled={!packaging.loaded||submitting||busy} onClick={event=>{recordSettingsTriggerShape(event);setMoreSettings(true)}}>更多设置</Button>
               <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 ps-3 text-[13px] text-muted-foreground">
                 <SelectionCheckbox label="导出图片" showLabel checked={images} onCheckedChange={setImages}/>
                 <SelectionCheckbox label="导出本地视频" showLabel checked={videos} onCheckedChange={setVideos}/>
@@ -109,7 +112,7 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
     </>}
   </div>
   <Dialog open={moreSettings} onOpenChange={open=>{if(!open&&!settingsSaving)void closeMoreSettings()}}>
-    <DialogContent frosted className="p-6 space-y-5 max-h-[calc(100vh-48px)] overflow-y-auto">
+    <DialogContent frosted triggerShape={settingsTriggerShape} className="max-h-[calc(100vh-48px)]" scrollAreaClassName="p-6 space-y-5">
       <DialogTitle>更多设置</DialogTitle>
       <ArchiveOptions model={packaging} disabled={submitting||busy||settingsSaving}/>
       <div className="flex justify-end">

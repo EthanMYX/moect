@@ -3,8 +3,10 @@ import hashlib
 import json
 import sqlite3
 import tempfile
+import threading
 import unittest
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -14,6 +16,7 @@ import zstandard
 from core.data import Archive, validate_root
 from core.exporting import export_session, safe_name, csv_cell
 from core.service import Service, options_from
+from wx4 import reader
 from wx4.forward import build_forward
 
 USER='wxid_fixture'; SESSION='fixture@chatroom'
@@ -43,6 +46,39 @@ def fixture(root, count=1050):
                 con.execute(f'INSERT INTO "{table}" VALUES (?,?,?,?,?,?,?,?,?)',
                             (i+1,str(i+1),1,i,1 if i%3==0 else 2,1800000000+i//4,content,None,None))
     return dict(root=str(root),wxid=USER,name='fixture')
+
+
+class ZstdDecoderTests(unittest.TestCase):
+    def test_parallel_workers_reuse_distinct_decoders_and_preserve_text(self):
+        workers = 4
+        barrier = threading.Barrier(workers)
+        decoders = [None] * workers
+        compressor = zstandard.ZstdCompressor()
+        samples = [f'压缩消息 {index} ' * (index * 64 + 1) for index in range(16)]
+        frames = [compressor.compress(text.encode('utf-8')) for text in samples]
+
+        def decode(index):
+            decoder = reader.zstd_decompressor()
+            decoders[index] = decoder
+            barrier.wait(timeout=10)
+            self.assertIsNotNone(decoder)
+            self.assertEqual(len({id(item) for item in decoders}), workers)
+            for offset in range(256):
+                sample = (offset + index) % len(frames)
+                self.assertEqual(reader.to_text(frames[sample]), samples[sample])
+                self.assertIs(reader.zstd_decompressor(), decoder)
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(decode, range(workers)))
+
+    def test_bad_frames_and_missing_decoder_preserve_fallback(self):
+        frame = zstandard.ZstdCompressor().compress('压缩消息'.encode('utf-8'))
+        self.assertEqual(reader.to_text(bytearray(frame)), '压缩消息')
+        self.assertEqual(reader.to_text(frame[:8]), '')
+        self.assertEqual(reader.decode_content(frame[:8], frame), '压缩消息')
+        with patch.object(reader, 'zstd', None):
+            self.assertEqual(reader.to_text(frame), '')
+            self.assertEqual(reader.decode_content(frame, '备用正文'), '备用正文')
 
 
 class CoreTests(unittest.TestCase):
