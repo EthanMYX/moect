@@ -115,14 +115,14 @@ export function FavoritesPage({library,busy,helpHidden,onHideHelp,onConnect,onEx
           <span className="text-muted-foreground">已选 {selected} / {data?.count||0} 条</span>
           {loading&&<Loader size={14}/>}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{data?.items?.map((item:any)=><article key={item.id} className="rounded-2xl border border-border bg-card p-5 min-w-0 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{data?.items?.map((item:any)=><article key={item.id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-5">
           <div className="flex items-start gap-2">
             <SelectionCheckbox label={'选择收藏 '+item.title} checked={all?!chosen.has(item.id):chosen.has(item.id)}
               disabled={loading} onCheckedChange={()=>toggle(item.id)}/>
             <div className="min-w-0 flex-1 space-y-1"><p className="text-xs text-muted-foreground">{item.type_name} · {item.create_time?new Date(item.create_time*1000).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'}):'未知日期'}</p><h3 className="text-sm font-medium break-words line-clamp-2">{item.title}</h3></div>
           </div>
           {item.text&&item.text!==item.title&&<p className="text-[13px] text-muted-foreground whitespace-pre-wrap break-words line-clamp-3"><WeChatText text={item.text}/></p>}
-          <div className="flex items-center justify-between gap-3"><span className="truncate text-xs text-muted-foreground">{item.source}</span><Button size="sm" variant="ghost" className="rounded-full shrink-0" onClick={event=>{recordPreviewTriggerShape(event);setPreview(null);setPreviewError('');setPreviewId(item.id)}}>预览内容</Button></div>
+          <div className="mt-auto flex items-center justify-between gap-3"><span className="truncate text-xs text-muted-foreground">{item.source}</span><Button size="sm" variant="ghost" className="rounded-full shrink-0" onClick={event=>{recordPreviewTriggerShape(event);setPreview(null);setPreviewError('');setPreviewId(item.id)}}>预览内容</Button></div>
         </article>)}</div>
         {!loading&&data?.available&&!data?.count&&<p className="py-10 text-center text-sm text-muted-foreground">这个范围没有本地收藏。可先在微信打开收藏，再刷新资源快照。</p>}
         {data?.count>80&&<div className="flex items-center justify-center gap-4 text-xs text-muted-foreground"><Button size="sm" variant="ghost" disabled={!offset||loading} onClick={()=>setOffset(Math.max(0,offset-80))}>上一页</Button><span>{Math.floor(offset/80)+1} / {Math.ceil(data.count/80)}</span><Button size="sm" variant="ghost" disabled={offset+80>=data.count||loading} onClick={()=>setOffset(offset+80)}>下一页</Button></div>}

@@ -5,6 +5,7 @@ import {Button} from '@/components/ui/button'
 import {SelectionCheckbox} from '@/components/ui/batch-selection-checkbox'
 import {Dialog,DialogContent,DialogTitle,useDialogTriggerShape} from '@/components/ui/dialog'
 import {DateRangePicker} from '@/components/ui/date-range-picker'
+import {ImagePreview} from '@/components/ui/image-preview'
 import {Loader} from '@/components/ui/loader'
 import {toast} from '@/components/ui/toast'
 import {call} from './native'
@@ -106,7 +107,37 @@ export function AccountAssetsPage({kind,library,busy,timelineHelpHidden,onHideTi
               </div>
             </div>
           </div>
-          {data.posts?.length>0&&<div className="moments-preview-grid">{data.posts.map((post:any)=><div key={post.id} className="rounded-xl bg-muted/35 p-4 space-y-2"><p className="text-xs text-muted-foreground"><span className="font-medium mr-2" title={post.author}>{post.author_name||post.author}</span>{post.create_time?new Date(post.create_time*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'时间待解析'}</p>{post.thumbnails?.length>0&&<div className="grid grid-cols-3 gap-1 max-w-[330px]">{post.thumbnails.slice(0,9).map((src:string,index:number)=><img key={index} src={src} className="aspect-square w-full object-cover rounded-sm" alt="朋友圈图片" loading="lazy"/>)}</div>}{post.image_count>(post.thumbnails?.length||0)&&<p className="text-xs text-muted-foreground">{post.media_status?.includes('encrypted')?'本地图片已缓存但尚未解密，请点击上方“恢复图片读取”。':`另有 ${post.image_count-(post.thumbnails?.length||0)} 张图片未预览，可先恢复图片读取；本地未缓存的内容需在微信打开后刷新。`}</p>}<p className="text-[13px] whitespace-pre-wrap break-words [overflow-wrap:anywhere] line-clamp-4"><WeChatText text={post.text||post.title||(post.status==='unsupported'?'本条缓存结构暂未解析':'图片或视频动态')}/></p></div>)}</div>}
+          {data.posts?.length>0&&(
+            <div className="moments-preview-grid">
+              {data.posts.map((post:any)=>(
+                <div key={post.id} className="space-y-2 rounded-xl bg-muted/35 p-4">
+                  <p className="text-xs text-muted-foreground">
+                    <span className="mr-2 font-medium" title={post.author}>{post.author_name||post.author}</span>
+                    {post.create_time?new Date(post.create_time*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'时间待解析'}
+                  </p>
+                  {post.thumbnails?.length>0&&(
+                    <div className="grid max-w-[330px] grid-cols-3 gap-1">
+                      {post.thumbnails.slice(0,9).map((src:string,index:number)=>(
+                        <ImagePreview key={index} src={src} alt="朋友圈图片" label={`放大朋友圈图片 ${index+1}`}
+                          className="rounded-sm" thumbnailClassName="aspect-square w-full object-cover" loading="lazy"
+                          loadFullSize={post.thumbnail_refs?.[index] ? ()=>call('preview_media',{kind:'moment_image',...post.thumbnail_refs[index]}) : undefined}/>
+                      ))}
+                    </div>
+                  )}
+                  {post.image_count>(post.thumbnails?.length||0)&&(
+                    <p className="text-xs text-muted-foreground">
+                      {post.media_status?.includes('encrypted')
+                        ?'本地图片已缓存但尚未解密，请点击上方“恢复图片读取”。'
+                        :`另有 ${post.image_count-(post.thumbnails?.length||0)} 张图片未预览，可先恢复图片读取；本地未缓存的内容需在微信打开后刷新。`}
+                    </p>
+                  )}
+                  <p className="line-clamp-4 whitespace-pre-wrap break-words text-[13px] [overflow-wrap:anywhere]">
+                    <WeChatText text={post.text||post.title||(post.status==='unsupported'?'本条缓存结构暂未解析':'图片或视频动态')}/>
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </>}
       </>}
     </>}

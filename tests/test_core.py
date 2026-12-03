@@ -106,6 +106,18 @@ class CoreTests(unittest.TestCase):
         rows=list(self.archive.messages(SESSION,{'start':1800000001,'end':1800000001}))
         self.assertEqual(len(rows),4)
 
+    def test_packed_hex_is_only_generated_for_the_legacy_reader(self):
+        packed = b'\x0a\x20' + b'a' * 32
+        table = self.archive.data.msg_table_for(SESSION)
+        with closing(sqlite3.connect(self.root/'db/message/message_0.db')) as con, con:
+            con.execute(f'UPDATE "{table}" SET packed_info_data=? WHERE local_id=1', (packed,))
+        legacy = self.archive.data.messages(SESSION, limit=1, ascending=False)[0]
+        self.assertEqual(legacy['packed_hex'], packed.hex())
+        with closing(self.archive.messages(SESSION)) as messages:
+            current = next(messages)
+        self.assertNotIn('packed_hex', current)
+        self.assertEqual(current['_resource_source'], legacy['_resource_source'])
+
     def test_export_formats_and_safe_html_chunks(self):
         out=self.root/'out';out.mkdir()
         assets=Path(__file__).parent.parent/'ui'

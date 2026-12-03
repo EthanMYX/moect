@@ -1,6 +1,6 @@
 ; Build with scripts/installer/build.ps1 after python scripts/build.py.
 #ifndef AppVersion
-  #define AppVersion "1.3.3"
+  #define AppVersion "1.4.0"
 #endif
 
 [Setup]
